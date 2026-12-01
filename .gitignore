@@ -1,0 +1,26 @@
+﻿# 数据库与导出（体积大、随时可重建）
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.csv
+
+# 抓包工具的中间产物（证书、抓包记录）
+data/capture/
+
+# 配置里有 token，绝对不要提交
+config.toml
+config.toml.bak
+config.toml.selftest
+
+# 临时目录
+.tmp/
+.pipcache/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 输入法在项目目录写的日志
+debug.log

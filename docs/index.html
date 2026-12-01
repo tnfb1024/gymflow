@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GymFlow · 健身房人流</title>
+<script src="vendor/echarts.min.js"></script>
+<style>
+  :root{
+    --bg:#f5f5f7; --card:#fff; --ink:#1d1d1f; --muted:#86868b;
+    --line:#e8e8ed; --blue:#0071e3; --green:#34c759; --amber:#b45309;
+    --shadow:0 1px 2px rgba(0,0,0,.04), 0 8px 28px rgba(0,0,0,.05);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei UI",sans-serif;
+    -webkit-font-smoothing:antialiased;letter-spacing:.01em;
+  }
+  .wrap{max-width:1120px;margin:0 auto;padding:28px 24px 64px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  .brand h1{font-size:22px;margin:0;font-weight:700;letter-spacing:-.01em}
+  .brand p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+  .tools{display:flex;align-items:center;gap:10px}
+  input[type=date]{
+    border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;
+    font-size:13px;color:var(--ink);font-family:inherit;outline:none
+  }
+  .card{background:var(--card);border-radius:20px;box-shadow:var(--shadow);padding:22px 24px}
+  .hero{margin-bottom:16px}
+  .hero .row{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap}
+  .num{font-size:64px;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .num small{font-size:19px;font-weight:500;color:var(--muted);margin-left:8px;letter-spacing:0}
+  .cap{font-size:13px;color:var(--muted);margin-top:8px}
+  .side{text-align:right;font-size:13px;color:var(--muted);line-height:1.9}
+  .side b{color:var(--ink);font-weight:600}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+  .stat{padding:18px 20px}
+  .stat .k{font-size:12px;color:var(--muted);margin-bottom:8px}
+  .stat .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .stat .v small{font-size:12px;font-weight:500;color:var(--muted);margin-left:4px}
+  .stat .s{font-size:11px;color:var(--muted);margin-top:6px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+  .chart{width:100%;height:290px}
+  .chart.sm{height:230px}
+  h2{font-size:14px;font-weight:600;margin:0 0 2px}
+  .hint{font-size:12px;color:var(--muted);margin:0 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:10px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+  tr:last-child td{border-bottom:none}
+  td.num2{font-weight:600}
+  .banner{background:#fff7e6;color:var(--amber);border-radius:14px;padding:12px 18px;font-size:13px;margin-bottom:16px;display:none}
+  .gym-tip{position:fixed;z-index:99;pointer-events:none;background:rgba(29,29,31,.92);
+    color:#fff;font-size:12px;line-height:1.55;padding:6px 10px;border-radius:8px;
+    display:none;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+  .gym-tip b{font-weight:600}
+  footer{color:var(--muted);font-size:12px;text-align:center;margin-top:28px;line-height:1.9}
+  footer a{color:var(--muted)}
+  @media(max-width:860px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .grid2{grid-template-columns:1fr}
+    .num{font-size:52px}
+    .wrap{padding:20px 14px 48px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <h1>GymFlow</h1>
+      <p id="storeName">柑橘24小时健身（五山店）</p>
+    </div>
+    <div class="tools">
+      <input type="date" id="datePicker">
+    </div>
+  </header>
+
+  <div class="banner" id="banner"></div>
+
+  <section class="card hero">
+    <div class="row">
+      <div>
+        <div class="num"><span id="curPeople">—</span><small>人</small></div>
+        <div class="cap" id="curCap">加载中…</div>
+      </div>
+      <div class="side">
+        <div>最后更新 <b id="lastAt">—</b></div>
+        <div id="rhythm">—</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="card stat"><div class="k">当日峰值</div><div class="v" id="peak">—</div><div class="s" id="peakAt">—</div></div>
+    <div class="card stat"><div class="k">当日平均</div><div class="v" id="avg">—</div><div class="s" id="lowAt">—</div></div>
+    <div class="card stat"><div class="k">数据完整度</div><div class="v" id="coverage">—</div><div class="s" id="samples">—</div></div>
+    <div class="card stat"><div class="k">记录天数</div><div class="v" id="days">—</div><div class="s" id="range">—</div></div>
+  </section>
+
+  <section class="card" style="margin-bottom:16px">
+    <h2>人流曲线</h2>
+    <p class="hint" id="todayHint">灰带是 0:00-6:00 的降频时段 · 空心点是补录/估算值 · 鼠标移上去看具体时刻</p>
+    <div class="chart" id="chartToday"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>近 7 天</h2>
+      <p class="hint">柱是日均，线是峰值</p>
+      <div class="chart sm" id="chartDaily"></div>
+    </section>
+    <section class="card">
+      <h2>时段热度</h2>
+      <p class="hint">各小时平均人数</p>
+      <div class="chart sm" id="chartHourly"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>最近记录</h2>
+    <p class="hint">最新 15 条</p>
+    <table>
+      <thead><tr><th>时间</th><th>店内人数</th><th>来源</th><th style="text-align:right">距今</th></tr></thead>
+      <tbody id="recentBody"></tbody>
+    </table>
+  </section>
+
+  <footer>
+    数据每 10 分钟由 GitHub Actions 自动采集一次 · 存在 <code>docs/data/samples.csv</code><br>
+    仅供个人学习参考
+  </footer>
+</div>
+
+<script>
+// 和 config.json 保持一致
+const CFG = { interval: 10, nightInterval: 60, nightStart: 0, nightEnd: 6, store: '柑橘24小时健身（五山店）' };
+
+const $ = id => document.getElementById(id);
+const pad2 = n => String(n).padStart(2, '0');
+const clock = ms => { const d = new Date(ms); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+
+let ROWS = [];       // {date, ts, v, src}
+let DATES = [];
+let CURRENT = null;
+const charts = {};
+
+const AXIS = {
+  axisLine: { lineStyle: { color: '#e8e8ed' } },
+  axisTick: { show: false },
+  axisLabel: { color: '#86868b', fontSize: 11 },
+  splitLine: { lineStyle: { color: '#f2f2f5' } }
+};
+
+function isNight(h) {
+  const ns = CFG.nightStart, ne = CFG.nightEnd;
+  if (!CFG.nightInterval || ns === ne) return false;
+  return ns < ne ? (h >= ns && h < ne) : (h >= ns || h < ne);
+}
+function stepAt(ms) {
+  const h = new Date(ms).getHours();
+  return Math.max(60000, (isNight(h) ? CFG.nightInterval : CFG.interval) * 60000);
+}
+function buildSlots(midnight, dayEnd) {
+  const out = [];
+  let t = midnight;
+  while (t < dayEnd && out.length < 3000) { out.push(t); t += stepAt(t); }
+  return out;
+}
+function slotOf(slots, ms) {
+  if (!slots.length) return ms;
+  let lo = 0, hi = slots.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (slots[mid] < ms) lo = mid + 1; else hi = mid; }
+  if (lo > 0 && Math.abs(ms - slots[lo - 1]) < Math.abs(slots[lo] - ms)) return slots[lo - 1];
+  return slots[lo];
+}
+
+async function loadData() {
+  const res = await fetch('data/samples.csv?t=' + Date.now(), { cache: 'no-store' });
+  const text = await res.text();
+  ROWS = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line || i === 0) return;
+    const p = line.split(',');
+    if (p.length < 2) return;
+    const m = p[0].match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/);
+    if (!m) return;
+    const ts = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime();
+    ROWS.push({ date: m[1] + '-' + m[2] + '-' + m[3], ts, v: +p[1], src: (p[2] || 'auto').trim() });
+  });
+  ROWS.sort((a, b) => a.ts - b.ts);
+  DATES = [...new Set(ROWS.map(r => r.date))].sort();
+}
+
+function makeChart(id) {
+  const dom = document.getElementById(id);
+  if (!dom) return null;
+  if (!window.echarts) { dom.innerHTML = '<div class="hint" style="padding:40px;text-align:center">图表库加载失败</div>'; return null; }
+  if (!charts[id]) charts[id] = echarts.init(dom);
+  return charts[id];
+}
+
+function dayRows(date) { return ROWS.filter(r => r.date === date); }
+
+function summarize(date) {
+  const rows = dayRows(date);
+  const vals = rows.map(r => r.v);
+  const [y, m, d] = date.split('-').map(Number);
+  const midnight = new Date(y, m - 1, d).getTime();
+  const dayEnd = midnight + 86400000;
+  const now = Date.now();
+  const end = Math.min(now, dayEnd);
+  const slots = buildSlots(midnight, dayEnd).filter(t => t < end);
+  const have = new Set(rows.map(r => Math.round(r.ts)));
+  const got = slots.filter(t => have.has(Math.round(t))).length;
+  return {
+    rows, midnight, dayEnd,
+    samples: rows.length,
+    peak: vals.length ? Math.max(...vals) : null,
+    peakAt: rows.filter(r => r.v === Math.max(...vals))[0],
+    low: vals.length ? Math.min(...vals) : null,
+    lowAt: rows.filter(r => r.v === Math.min(...vals))[0],
+    avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
+    expected: slots.length,
+    coverage: slots.length ? Math.min(1, got / slots.length) : 0
+  };
+}
+
+function renderToday(date) {
+  const ch = makeChart('chartToday'); if (!ch) return;
+  const s = summarize(date);
+  const rows = s.rows;
+  const have = new Map(rows.map(r => [Math.round(r.ts), r.v]));
+  const estData = rows.filter(r => r.src === 'est').map(r => [r.ts, r.v]);
+
+  const stepMs = CFG.interval * 60000;
+  const data = [];
+  for (let i = 0; i < rows.length; i++) {
+    data.push([rows[i].ts, rows[i].v]);
+    const n = rows[i + 1];
+    if (n && (n.ts - rows[i].ts) > stepMs * 1.5) data.push([(rows[i].ts + n.ts) / 2, null]);
+  }
+
+  const ns = CFG.nightStart, ne = CFG.nightEnd;
+  const markArea = (CFG.nightInterval > 0 && ns !== ne) ? {
+    silent: true,
+    itemStyle: { color: 'rgba(0,0,0,.035)' },
+    data: [[{ xAxis: s.midnight + ns * 3600000 }, { xAxis: s.midnight + ne * 3600000 }]]
+  } : undefined;
+
+  const slots = buildSlots(s.midnight, s.dayEnd);
+
+  ch.setOption({
+    grid: { left: 44, right: 20, top: 24, bottom: 36 },
+    tooltip: { show: false },
+    xAxis: {
+      type: 'time', min: s.midnight, max: s.dayEnd, splitNumber: 8,
+      axisLine: { lineStyle: { color: '#e8e8ed' } }, axisTick: { show: false },
+      axisLabel: { color: '#86868b', fontSize: 11, formatter: v => clock(v) }
+    },
+    yAxis: { type: 'value', min: 0, max: v => Math.max(10, Math.ceil(v.max * 1.15)), ...AXIS },
+    series: [
+      {
+        id: 'main', type: 'line', data, smooth: 0.25, showSymbol: false, connectNulls: false,
+        lineStyle: { width: 2.4, color: '#0071e3' },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: 'rgba(0,113,227,.18)' }, { offset: 1, color: 'rgba(0,113,227,0)' }]) },
+        markArea: markArea
+      },
+      {
+        id: 'est', type: 'scatter', data: estData, silent: true, z: 5,
+        symbolSize: 8, itemStyle: { color: '#ffffff', borderColor: '#9dc0e4', borderWidth: 2 }
+      },
+      {
+        id: 'dot', type: 'scatter', data: [], silent: true, z: 6,
+        symbolSize: 9, itemStyle: { color: '#0071e3', borderColor: '#ffffff', borderWidth: 2 }
+      }
+    ]
+  }, true);
+
+  bindHover(ch, slots, have);
+}
+
+function bindHover(ch, slots, have) {
+  let tip = document.getElementById('gymTip');
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.id = 'gymTip'; tip.className = 'gym-tip';
+    document.body.appendChild(tip);
+  }
+  const dom = ch.getDom();
+  if (ch.__move) dom.removeEventListener('mousemove', ch.__move);
+  if (ch.__leave) dom.removeEventListener('mouseleave', ch.__leave);
+
+  const setDot = ms => {
+    if (ch.__dot === ms) return;
+    ch.__dot = ms;
+    const v = have.get(Math.round(ms));
+    ch.setOption({ series: [{ id: 'dot', data: v == null ? [] : [[ms, v]] }] }, { lazyUpdate: true, silent: true });
+  };
+
+  ch.__move = ev => {
+    try {
+      const rect = dom.getBoundingClientRect();
+      const x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+      if (!ch.containPixel({ gridIndex: 0 }, [x, y])) { tip.style.display = 'none'; setDot(-1); return; }
+      const px = ch.convertFromPixel({ gridIndex: 0 }, [x, y]);
+      const ms = slotOf(slots, px[0]);
+      const v = have.get(Math.round(ms));
+      setDot(ms);
+      tip.innerHTML = '<b>' + clock(ms) + '</b><br>' + (v == null ? '未采集' : v + ' 人');
+      tip.style.left = Math.min(rect.left + x + 14, window.innerWidth - 120) + 'px';
+      tip.style.top = Math.max(8, rect.top + y - 12) + 'px';
+      tip.style.display = 'block';
+    } catch (e) { tip.style.display = 'none'; }
+  };
+  ch.__leave = () => { tip.style.display = 'none'; setDot(-1); };
+  dom.addEventListener('mousemove', ch.__move);
+  dom.addEventListener('mouseleave', ch.__leave);
+}
+
+function renderDaily(date) {
+  const ch = makeChart('chartDaily'); if (!ch) return;
+  const idx = DATES.indexOf(date);
+  const slice = DATES.slice(Math.max(0, idx - 6), idx + 1);
+  const rows = slice.map(d => {
+    const s = summarize(d);
+    return { label: d.slice(5), avg: s.avg, peak: s.peak };
+  });
+  ch.setOption({
+    grid: { left: 38, right: 40, top: 34, bottom: 32 },
+    tooltip: { trigger: 'axis' },
+    legend: { right: 0, top: 0, itemWidth: 9, itemHeight: 9, textStyle: { color: '#86868b', fontSize: 11 } },
+    xAxis: { type: 'category', data: rows.map(r => r.label), ...AXIS, splitLine: { show: false } },
+    yAxis: [{ type: 'value', min: 0, ...AXIS }, { type: 'value', min: 0, ...AXIS, splitLine: { show: false } }],
+    series: [
+      { name: '日均(人)', type: 'bar', data: rows.map(r => r.avg && +r.avg.toFixed(1)), barWidth: '46%',
+        itemStyle: { color: '#d2e3fc', borderRadius: [6, 6, 0, 0] } },
+      { name: '峰值(人)', type: 'line', yAxisIndex: 1, data: rows.map(r => r.peak), smooth: 0.3,
+        symbolSize: 5, lineStyle: { width: 2, color: '#0071e3' }, itemStyle: { color: '#0071e3' } }
+    ]
+  }, true);
+}
+
+function renderHourly(date) {
+  const ch = makeChart('chartHourly'); if (!ch) return;
+  const buckets = Array.from({ length: 24 }, () => []);
+  dayRows(date).forEach(r => buckets[new Date(r.ts).getHours()].push(r.v));
+  ch.setOption({
+    grid: { left: 38, right: 14, top: 24, bottom: 32 },
+    tooltip: { trigger: 'axis' },
+    xAxis: { type: 'category', data: buckets.map((_, h) => h + '时'), ...AXIS,
+      axisLabel: { color: '#86868b', fontSize: 10, interval: 2 }, splitLine: { show: false } },
+    yAxis: { type: 'value', min: 0, ...AXIS },
+    series: [{ type: 'bar', barWidth: '62%',
+      data: buckets.map(b => b.length ? +(b.reduce((a, c) => a + c, 0) / b.length).toFixed(1) : null),
+      itemStyle: { color: '#a8c7f0', borderRadius: [5, 5, 0, 0] } }]
+  }, true);
+}
+
+function renderRecent() {
+  const body = $('recentBody');
+  const rows = ROWS.slice(-15).reverse();
+  if (!rows.length) { body.innerHTML = '<tr><td colspan="4" style="color:#86868b">暂无记录</td></tr>'; return; }
+  const now = Date.now();
+  body.innerHTML = rows.map(r => {
+    const mins = Math.max(0, Math.round((now - r.ts) / 60000));
+    let ago = mins < 60 ? mins + ' 分钟前'
+      : (mins < 1440 ? Math.floor(mins / 60) + ' 小时' + (mins % 60 ? ' ' + (mins % 60) + ' 分' : '') + '前'
+      : Math.floor(mins / 1440) + ' 天前');
+    const srcTxt = r.src === 'est' ? '估算' : (r.src === 'manual' ? '手记' : '自动');
+    return '<tr><td>' + r.date.slice(5) + ' ' + clock(r.ts) + '</td><td class="num2">' + r.v +
+      ' 人</td><td style="color:#86868b">' + srcTxt + '</td><td style="text-align:right;color:#86868b">' + ago + '</td></tr>';
+  }).join('');
+}
+
+function renderHead() {
+  const last = ROWS[ROWS.length - 1];
+  $('storeName').textContent = CFG.store;
+  $('rhythm').textContent = '白天 ' + CFG.interval + ' 分钟 · 夜间 ' + CFG.nightInterval + ' 分钟';
+  if (!last) { $('curPeople').textContent = '—'; $('curCap').textContent = '还没有数据'; return; }
+  $('curPeople').textContent = last.v;
+  $('curCap').textContent = '此刻店内人数 · ' + clock(last.ts) + ' 采集';
+  $('lastAt').textContent = last.date + ' ' + clock(last.ts);
+  $('days').textContent = DATES.length;
+
+  const mins = Math.round((Date.now() - last.ts) / 60000);
+  const banner = $('banner');
+  if (mins > 40) {
+    banner.style.display = 'block';
+    banner.textContent = '数据可能中断：最后一条是 ' + (mins < 120 ? mins + ' 分钟前' : Math.round(mins / 60) + ' 小时前') + '，采集器可能没在跑。';
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+function renderSummary(date) {
+  const s = summarize(date);
+  $('peak').innerHTML = s.peak != null ? s.peak + '<small>人</small>' : '—';
+  $('peakAt').textContent = s.peak != null ? '出现在 ' + clock(s.peakAt.ts) : '—';
+  $('avg').innerHTML = s.avg != null ? s.avg.toFixed(1) + '<small>人</small>' : '—';
+  $('lowAt').textContent = s.low != null ? '谷值 ' + s.low + ' 人 · ' + clock(s.lowAt.ts) : '—';
+  $('coverage').innerHTML = s.expected ? Math.round(s.coverage * 100) + '<small>%</small>' : '—';
+  $('samples').textContent = s.samples + ' / ' + s.expected + ' 个采集点';
+  $('range').textContent = DATES.length ? DATES[0].slice(5) + ' 起' : '—';
+}
+
+function renderAll(date) {
+  CURRENT = date;
+  renderHead();
+  renderSummary(date);
+  renderToday(date);
+  renderDaily(date);
+  renderHourly(date);
+  renderRecent();
+}
+
+async function boot() {
+  const picker = $('datePicker');
+  try {
+    await loadData();
+  } catch (e) {
+    $('curCap').textContent = '数据加载失败：' + e.message;
+    return;
+  }
+  if (!DATES.length) { $('curCap').textContent = '还没有数据'; return; }
+
+  const today = new Date();
+  const todayStr = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
+  const wanted = new URLSearchParams(location.search).get('date');
+  CURRENT = (wanted && DATES.includes(wanted)) ? wanted : (DATES.includes(todayStr) ? todayStr : DATES[DATES.length - 1]);
+
+  picker.min = DATES[0];
+  picker.max = DATES[DATES.length - 1];
+  picker.value = CURRENT;
+  picker.addEventListener('change', () => { renderAll(picker.value); });
+  renderAll(CURRENT);
+
+  window.addEventListener('resize', () => Object.values(charts).forEach(c => c && c.resize()));
+  setInterval(() => { loadData().then(() => { if (CURRENT) renderAll(CURRENT); }); }, 120000);
+}
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+# =====================================================================
+#  gymflow 配置
+#  抓包拿到接口后，只改这个文件，不用动代码。
+#  改完先跑 `python -m gymflow check` 验证能不能取到人数。
+# =====================================================================
+
+[app]
+timezone         = "Asia/Shanghai"
+interval_minutes = 5        # 采集间隔（分钟）。5 很合适；10 更省，但会漏掉短时高峰
+db_path          = "data/gymflow.db"
+max_people       = 5000     # 超过这个数视为解析出错，拒绝入库（防止把别的数字当人数）
+
+[store]
+id   = "ganju-001"
+name = "柑橘24小时健身"
+
+[provider]
+kind    = "mock"            # 先用模拟数据把整套流程跑通；接真实接口时改成 "http_api"
+method  = "GET"             # 抓包看到是 POST 就改 POST
+url     = ""                # 抓包看到的完整请求地址（去掉 ? 后面的部分）
+body    = ""                # POST 的请求体，原样粘进来
+timeout = 10
+retries = 2                 # 网络抖动重试次数
+
+# 请求头：抓包工具里「请求头」那一栏照抄。这两行最关键：
+[provider.headers]
+# "User-Agent"    = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ..."
+# "Authorization" = "Bearer 把抓到的 token 整行粘进来"
+
+# URL 上的查询参数（?storeId=123&x=1 就拆成两行）：
+[provider.params]
+# "storeId" = "123456"
+
+# 从哪里抠出人数
+[provider.parse]
+mode  = "json_path"         # json_path：按字段路径取；regex：对整段文本跑正则
+path  = "data.currentCount" # 改成你抓到的真实路径，例如 data.storeInfo.currentCount
+regex = '当前\s*(\d+)\s*人'   # 只在小程序/页面给的是文字时用
